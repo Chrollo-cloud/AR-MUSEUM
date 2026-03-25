@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AR Museum</title>
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <script src="./mindar-image-aframe.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0a0a0a; overflow: hidden; font-family: sans-serif; }
+
+    /* ── Start Screen ── */
+    #startScreen {
+      position: fixed; inset: 0;
+      background: linear-gradient(160deg, #0f0f0f, #1a1a2e);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 999; color: white; gap: 12px;
+    }
+    #startScreen h1 { font-size: 26px; font-weight: 700; letter-spacing: 4px; }
+    .hint {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px; padding: 12px 20px;
+      margin: 16px 0 4px; max-width: 280px;
+    }
+    .hint svg { flex-shrink: 0; opacity: 0.7; }
+    .hint span { font-size: 13px; color: #bbb; line-height: 1.5; }
+    .hint2 { font-size: 12px; color: #555; margin-bottom: 28px; }
+    #startBtn {
+      padding: 16px 48px; font-size: 16px; font-weight: 700;
+      background: white; color: #0a0a0a; border: none;
+      border-radius: 50px; cursor: pointer; letter-spacing: 2px;
+    }
+
+    /* ── Loading Screen ── */
+    #loadingScreen {
+      display: none; position: fixed; inset: 0;
+      background: linear-gradient(160deg, #0f0f0f, #1a1a2e);
+      flex-direction: column; align-items: center; justify-content: center;
+      z-index: 998; color: white;
+    }
+    #loadingScreen.active { display: flex; }
+    .spinner {
+      width: 56px; height: 56px;
+      border: 4px solid rgba(255,255,255,0.1);
+      border-top-color: white; border-radius: 50%;
+      animation: spin 0.9s linear infinite; margin-bottom: 28px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loadingScreen h2 { font-size: 18px; font-weight: 600; margin-bottom: 8px; letter-spacing: 2px; }
+    #loadingMsg { font-size: 13px; color: #888; margin-bottom: 32px; }
+    .progress-bar { width: 220px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+    .progress-fill { height: 100%; background: white; border-radius: 4px; width: 0%; transition: width 0.4s ease; }
+    #retryBtn {
+      display: none; margin-top: 24px; padding: 12px 32px;
+      font-size: 14px; font-weight: 700; background: white;
+      color: #0a0a0a; border: none; border-radius: 50px; cursor: pointer;
+    }
+
+    /* ── AR UI Overlay ── */
+    #arUI {
+      display: none;
+      position: fixed; inset: 0;
+      z-index: 50; pointer-events: none;
+    }
+    #arUI.active { display: block; }
+
+    /* Audio bubble — smaller, higher up */
+    #audioBubble {
+      position: absolute;
+      bottom: 260px; right: 20px;
+      width: 46px; height: 46px;
+      background: rgba(255,255,255,0.15);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      display: none; /* hidden until target found */
+      align-items: center; justify-content: center;
+      cursor: pointer; pointer-events: all;
+      transition: transform 0.15s, background 0.2s;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    #audioBubble:active { transform: scale(0.9); }
+    #audioBubble.playing {
+      background: rgba(255,255,255,0.3);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
+      50% { box-shadow: 0 0 0 10px rgba(255,255,255,0); }
+    }
+    #audioBubble svg { width: 22px; height: 22px; }
+
+    /* Info card — hidden until target found */
+    #infoCard {
+      position: absolute;
+      bottom: 24px; left: 16px; right: 16px;
+      background: rgba(10,10,20,0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 16px 18px;
+      color: white;
+      pointer-events: all;
+      display: none; /* hidden until target found */
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    #infoCard.visible {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+    /* force display before transition */
+    #infoCard.show {
+      display: block;
+    }
+    .artifact-name {
+      font-size: 15px; font-weight: 700;
+      letter-spacing: 1px; margin-bottom: 4px;
+      color: #e8c97a;
+    }
+    .artifact-origin {
+      font-size: 11px; color: #888;
+      margin-bottom: 10px; letter-spacing: 0.5px;
+    }
+    .artifact-desc {
+      font-size: 13px; color: #ccc; line-height: 1.6;
+    }
+    .audio-hint {
+      margin-top: 10px;
+      font-size: 11px; color: #666;
+    }
+
+    /* Rotate hint */
+    #rotateHint {
+      position: absolute; bottom: 210px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.55);
+      color: white; font-size: 12px;
+      padding: 8px 16px; border-radius: 20px;
+      pointer-events: none; white-space: nowrap;
+      opacity: 0; transition: opacity 0.5s;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Start Screen -->
+  <div id="startScreen">
+    <h1>AR MUSEUM</h1>
+    <div class="hint">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+        <circle cx="12" cy="13" r="4"/>
+      </svg>
+      <span>Point your camera at the picture to see the 3D model</span>
+    </div>
+    <p class="hint2">Drag on screen to rotate the model</p>
+    <button id="startBtn" onclick="startAR()">START AR</button>
+  </div>
+
+  <!-- Loading Screen -->
+  <div id="loadingScreen">
+    <div class="spinner" id="spinner"></div>
+    <h2>LOADING AR</h2>
+    <p id="loadingMsg">Starting up...</p>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <button id="retryBtn" onclick="location.reload()">Tap to Retry</button>
+  </div>
+
+  <!-- AR UI -->
+  <div id="arUI">
+
+    <!-- Info Card: hidden until target found -->
+    <div id="infoCard">
+      <div class="artifact-name">DEWA BARUNA</div>
+      <div class="artifact-origin">Bali, Indonesia · Kini tersimpan di koleksi luar negeri</div>
+      <div class="artifact-desc">
+        Dewa Baruna adalah dewa Hindu penguasa lautan, samudra, dan air yang dipuja di Bali sebagai penjaga keseimbangan alam semesta (Reta). Sering digambarkan menunggangi Gajahmina (makhluk setengah ikan), beliau disembah masyarakat Bali untuk memohon perlindungan dan keselamatan, terutama oleh nelayan. Patung ikoniknya berdiri di Pantai Kuta.
+      </div>
+      <div class="audio-hint">Tekan tombol di kanan untuk mendengarkan narasi</div>
+    </div>
+
+    <!-- Audio Bubble: hidden until target found -->
+    <div id="audioBubble" onclick="toggleAudio()">
+      <svg id="iconPlay" viewBox="0 0 24 24" fill="white">
+        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+      </svg>
+      <svg id="iconStop" viewBox="0 0 24 24" fill="white" style="display:none;">
+        <path d="M6 6h12v12H6z"/>
+      </svg>
+    </div>
+
+    <!-- Rotate hint -->
+    <div id="rotateHint">Drag to rotate the model</div>
+  </div>
+
+  <!-- Audio -->
+  <audio id="narratorAudio" src="/baruna_audio.mp3" preload="auto"></audio>
+
+  <!-- AR Scene -->
+  <a-scene
+    id="arScene"
+    mindar-image="imageTargetSrc: /targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 10; missTolerance: 50; warmupTolerance: 2;"
+    color-space="sRGB"
+    renderer="colorManagement: true;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+    style="display:none;"
+  >
+    <a-assets timeout="60000">
+      <a-asset-item id="barunaModel" src="/baruna_model.glb"></a-asset-item>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="anchor" mindar-image-target="targetIndex: 0">
+      <a-entity id="modelWrapper" rotation="0 0 0" position="0 0 0.1">
+        <a-gltf-model src="#barunaModel" scale="2 2 2" position="0 0 0"></a-gltf-model>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    // ── Loading helpers ───────────────────────────────────
+    function setProgress(pct, msg) {
+      document.getElementById('progressFill').style.width = pct + '%';
+      if (msg) document.getElementById('loadingMsg').textContent = msg;
+    }
+    function showRetry(msg) {
+      setProgress(100);
+      document.getElementById('progressFill').style.background = '#ff4444';
+      document.getElementById('loadingMsg').textContent = msg;
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('retryBtn').style.display = 'block';
+    }
+
+    // ── Audio ─────────────────────────────────────────────
+    const audio = document.getElementById('narratorAudio');
+    const bubble = document.getElementById('audioBubble');
+
+    function toggleAudio() {
+      if (audio.paused) {
+        audio.play();
+        bubble.classList.add('playing');
+        document.getElementById('iconPlay').style.display = 'none';
+        document.getElementById('iconStop').style.display = 'block';
+      } else {
+        audio.pause();
+        audio.currentTime = 0;
+        bubble.classList.remove('playing');
+        document.getElementById('iconPlay').style.display = 'block';
+        document.getElementById('iconStop').style.display = 'none';
+      }
+    }
+    audio.addEventListener('ended', () => {
+      bubble.classList.remove('playing');
+      document.getElementById('iconPlay').style.display = 'block';
+      document.getElementById('iconStop').style.display = 'none';
+    });
+
+    // ── Show / hide info when target found / lost ─────────
+    function showInfo() {
+      const card = document.getElementById('infoCard');
+      card.classList.add('show');
+      requestAnimationFrame(() => card.classList.add('visible'));
+      bubble.style.display = 'flex';
+    }
+
+    function hideInfo() {
+      // keep visible — don't hide when target lost
+      // (model also stays visible for same reason)
+    }
+
+    // ── Start AR ──────────────────────────────────────────
+    async function startAR() {
+      document.getElementById('startScreen').style.display = 'none';
+      document.getElementById('loadingScreen').classList.add('active');
+      setProgress(10, 'Requesting camera access...');
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        stream.getTracks().forEach(t => t.stop());
+      } catch (e) {
+        showRetry('Camera denied. Allow camera and retry.');
+        return;
+      }
+
+      setProgress(25, 'Loading 3D model...');
+      const scene = document.getElementById('arScene');
+      scene.style.display = 'block';
+
+      const failTimer = setTimeout(() => showRetry('Took too long. Tap to retry.'), 45000);
+      setTimeout(() => setProgress(50, 'Preparing image targets...'), 1500);
+      setTimeout(() => setProgress(75, 'Almost ready...'), 5000);
+
+      scene.addEventListener('loaded', async () => {
+        setProgress(90, 'Starting camera...');
+        try {
+          const sys = scene.systems['mindar-image-system'];
+          await sys.start();
+          clearTimeout(failTimer);
+          setProgress(100, 'Ready!');
+          setTimeout(() => {
+            document.getElementById('loadingScreen').classList.remove('active');
+            document.getElementById('arUI').classList.add('active');
+            setupTracking();
+            setupRotation();
+          }, 400);
+        } catch (err) {
+          clearTimeout(failTimer);
+          showRetry('Could not start AR. Tap to retry.');
+        }
+      }, { once: true });
+    }
+
+    // ── Tracking events ───────────────────────────────────
+    function setupTracking() {
+      const anchor = document.getElementById('anchor');
+
+      anchor.addEventListener('targetFound', () => {
+        document.getElementById('modelWrapper').object3D.visible = true;
+        showInfo();
+        // show rotate hint briefly on first find
+        const hint = document.getElementById('rotateHint');
+        hint.style.opacity = '1';
+        setTimeout(() => hint.style.opacity = '0', 3000);
+      });
+
+      anchor.addEventListener('targetLost', () => {
+        // keep model and info visible
+        document.getElementById('modelWrapper').object3D.visible = true;
+      });
+    }
+
+    // ── Drag to rotate ────────────────────────────────────
+    function setupRotation() {
+      const wrapper = document.getElementById('modelWrapper');
+      let isDragging = false;
+      let lastX = 0;
+      let currentY = 0;
+      const canvas = document.querySelector('canvas');
+      if (!canvas) return;
+
+      canvas.addEventListener('touchstart', e => {
+        isDragging = true; lastX = e.touches[0].clientX;
+      }, { passive: true });
+      canvas.addEventListener('touchmove', e => {
+        if (!isDragging) return;
+        const dx = e.touches[0].clientX - lastX;
+        lastX = e.touches[0].clientX;
+        currentY += dx * 0.5;
+        wrapper.setAttribute('rotation', `0 ${currentY} 0`);
+      }, { passive: true });
+      canvas.addEventListener('touchend', () => { isDragging = false; });
+      canvas.addEventListener('mousedown', e => { isDragging = true; lastX = e.clientX; });
+      canvas.addEventListener('mousemove', e => {
+        if (!isDragging) return;
+        currentY += (e.clientX - lastX) * 0.5;
+        lastX = e.clientX;
+        wrapper.setAttribute('rotation', `0 ${currentY} 0`);
+      });
+      canvas.addEventListener('mouseup', () => { isDragging = false; });
+    }
+  </script>
+
+</body>
+</html>
