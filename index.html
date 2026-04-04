@@ -1,374 +1,412 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AR Museum</title>
-  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
-  <script src="./mindar-image-aframe.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Museum Buleleng AR</title>
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Bodoni:wght@400;700&family=Libre+Caslon+Display&family=Lobster+Two:wght@400;700&family=Lateef:wght@200;400&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #0a0a0a; overflow: hidden; font-family: sans-serif; }
+    html, body { width: 100%; background: #ECDFCE; }
 
-    /* ── Start Screen ── */
-    #startScreen {
-      position: fixed; inset: 0;
-      background: linear-gradient(160deg, #0f0f0f, #1a1a2e);
+    
+    .scale-root {
+      width: 402px;
+      transform-origin: top left;
+    }
+
+    .page {
+      position: relative;
+      width: 402px;
+      height: 2622px;
+      background: #ECDFCE;
+      overflow: hidden;
+    }
+
+    
+    .logo {
+      position: absolute;
+      width: 70.33px;
+      height: 70.22px;
+      left: 19.81px;
+      top: 6px;
+      transform: matrix(-1, 0, 0, 1, 0, 0);
+    }
+    .logo img { width: 100%; height: 100%; object-fit: contain; }
+
+    .museum-label {
+      position: absolute;
+      left: 20px; top: 72.2px;
+      font-family: 'Lateef', serif;
+      font-weight: 200; font-size: 10px;
+      line-height: 14px; letter-spacing: 0.8em;
+      color: #3A2813;
+    }
+    .buleleng-label {
+      position: absolute;
+      left: 19px; top: 85px;
+      font-family: 'Libre Bodoni', serif;
+      font-size: 13px; line-height: 16px;
+      color: #3A2813;
+    }
+
+    
+    .rect1 {
+      position: absolute;
+      width: 141.69px; height: 141.69px;
+      left: 308px; top: -94px;
+      background: linear-gradient(90deg, #A06C34 0%, #3A2813 95.19%);
+      transform: rotate(48.42deg);
+    }
+
+    
+    .menu-wrap {
+      position: absolute;
+      width: 43px; height: 43px;
+      left: 354px; top: 0px;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
-      z-index: 999; color: white; gap: 12px;
+      z-index: 5; cursor: pointer;
     }
-    #startScreen h1 { font-size: 26px; font-weight: 700; letter-spacing: 4px; }
-    .hint {
-      display: flex; align-items: center; gap: 10px;
-      background: rgba(255,255,255,0.07);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 12px; padding: 12px 20px;
-      margin: 16px 0 4px; max-width: 280px;
-    }
-    .hint svg { flex-shrink: 0; opacity: 0.7; }
-    .hint span { font-size: 13px; color: #bbb; line-height: 1.5; }
-    .hint2 { font-size: 12px; color: #555; margin-bottom: 28px; }
-    #startBtn {
-      padding: 16px 48px; font-size: 16px; font-weight: 700;
-      background: white; color: #0a0a0a; border: none;
-      border-radius: 50px; cursor: pointer; letter-spacing: 2px;
-    }
-
-    /* ── Loading Screen ── */
-    #loadingScreen {
-      display: none; position: fixed; inset: 0;
-      background: linear-gradient(160deg, #0f0f0f, #1a1a2e);
-      flex-direction: column; align-items: center; justify-content: center;
-      z-index: 998; color: white;
-    }
-    #loadingScreen.active { display: flex; }
-    .spinner {
-      width: 56px; height: 56px;
-      border: 4px solid rgba(255,255,255,0.1);
-      border-top-color: white; border-radius: 50%;
-      animation: spin 0.9s linear infinite; margin-bottom: 28px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    #loadingScreen h2 { font-size: 18px; font-weight: 600; margin-bottom: 8px; letter-spacing: 2px; }
-    #loadingMsg { font-size: 13px; color: #888; margin-bottom: 32px; }
-    .progress-bar { width: 220px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
-    .progress-fill { height: 100%; background: white; border-radius: 4px; width: 0%; transition: width 0.4s ease; }
-    #retryBtn {
-      display: none; margin-top: 24px; padding: 12px 32px;
-      font-size: 14px; font-weight: 700; background: white;
-      color: #0a0a0a; border: none; border-radius: 50px; cursor: pointer;
-    }
-
-    /* ── AR UI Overlay ── */
-    #arUI {
-      display: none;
-      position: fixed; inset: 0;
-      z-index: 50; pointer-events: none;
-    }
-    #arUI.active { display: block; }
-
-    /* Audio bubble — smaller, higher up */
-    #audioBubble {
+    .menu-wrap img { width: 26px; filter: brightness(10); }
+    .menu-text {
       position: absolute;
-      bottom: 290px; right: 20px;
-      width: 46px; height: 46px;
-      background: rgba(255,255,255,0.15);
-      backdrop-filter: blur(10px);
-      border: 1.5px solid rgba(255,255,255,0.3);
-      border-radius: 50%;
-      display: none; /* hidden until target found */
-      align-items: center; justify-content: center;
-      cursor: pointer; pointer-events: all;
-      transition: transform 0.15s, background 0.2s;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      left: 359px; top: 33px;
+      font-size: 11px; color: #fff;
+      font-family: sans-serif; letter-spacing: 1px;
+      z-index: 6;
     }
-    #audioBubble:active { transform: scale(0.9); }
-    #audioBubble.playing {
-      background: rgba(255,255,255,0.3);
-      animation: pulse 1.5s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
-      50% { box-shadow: 0 0 0 10px rgba(255,255,255,0); }
-    }
-    #audioBubble svg { width: 22px; height: 22px; }
 
-    /* Info card — hidden until target found */
-    #infoCard {
+    
+    .hello {
       position: absolute;
-      bottom: 24px; left: 16px; right: 16px;
-      background: rgba(10,10,20,0.82);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 16px;
-      padding: 16px 18px;
-      color: white;
-      pointer-events: all;
-      display: none; /* hidden until target found */
-      opacity: 0;
-      transform: translateY(12px);
-      transition: opacity 0.4s ease, transform 0.4s ease;
+      left: 19px; top: 133px;
+      font-family: 'Libre Caslon Display', serif;
+      font-size: 24px; line-height: 30px;
+      color: #3A2813;
     }
-    #infoCard.visible {
-      display: block;
-      opacity: 1;
-      transform: translateY(0);
-    }
-    /* force display before transition */
-    #infoCard.show {
-      display: block;
-    }
-    .artifact-name {
-      font-size: 15px; font-weight: 700;
-      letter-spacing: 1px; margin-bottom: 4px;
-      color: #e8c97a;
-    }
-    .artifact-origin {
-      font-size: 11px; color: #888;
-      margin-bottom: 10px; letter-spacing: 0.5px;
-    }
-    .artifact-desc {
-      font-size: 13px; color: #ccc; line-height: 1.6;
-    }
-    .audio-hint {
-      margin-top: 10px;
-      font-size: 11px; color: #666;
+    .welcome {
+      position: absolute;
+      width: 170px;
+      left: 20px; top: 161px;
+      font-family: 'Libre Bodoni', serif;
+      font-size: 13px; line-height: 16px;
+      color: #000;
     }
 
-    /* Rotate hint */
-    #rotateHint {
-      position: absolute; bottom: 210px; left: 50%;
-      transform: translateX(-50%);
-      background: rgba(0,0,0,0.55);
-      color: white; font-size: 12px;
-      padding: 8px 16px; border-radius: 20px;
-      pointer-events: none; white-space: nowrap;
-      opacity: 0; transition: opacity 0.5s;
+    
+    .barong-group {
+      position: absolute;
+      width: 532px; height: 554px;
+      left: 120px; top: 72px;
+      overflow: visible;
+      animation: floatUD 3.5s ease-in-out infinite;
+      pointer-events: none; z-index: 2;
     }
+    .barong-group img {
+      position: absolute;
+      width: 531.49px; height: 608.74px;
+      left: -70.53px; top: 0;
+      transform: rotate(deg);
+      object-fit: contain;
+    }
+    @keyframes floatUD {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-14px); }
+    }
+
+    
+    .rect2 {
+      position: absolute;
+      width: 954.94px; height: 76.68px;
+      left: -253px; top: 606px;
+      background: #3A2813;
+      transform: rotate(-23.09deg);
+      transform-origin: center center;
+    }
+    .line4 {
+      position: absolute;
+      width: 437.64px; left: 0; top: 810px;
+      border-top: 1px solid #000;
+      transform: rotate(-23.28deg);
+      transform-origin: left center;
+    }
+    .line5 {
+      position: absolute;
+      width: 542.09px; left: -16px; top: 958px;
+      border-top: 1px solid #000;
+      transform: rotate(24.06deg);
+      transform-origin: left center;
+    }
+
+    
+    .about-title {
+      position: absolute;
+      left: 264px; top: 903px;
+      font-family: 'Libre Bodoni', serif;
+      font-size: 48px; line-height: 60px;
+      color: #3A2813;
+    }
+    .about-museum {
+      position: absolute;
+      width: 90px; left: 270px; top: 950px;
+      font-family: 'Lateef', serif;
+      font-weight: 200; font-size: 12px;
+      letter-spacing: 0.8em; text-align: center;
+      color: #3A2813;
+    }
+    .about-buleleng {
+      position: absolute;
+      width: 99px; left: 261px; top: 966px;
+      font-family: 'Libre Bodoni', serif;
+      font-size: 16px; text-align: center;
+      color: #3A2813;
+    }
+
+    
+    .orn-left {
+      position: absolute;
+      width: 85px; height: 152px;
+      left: 7.87px; top: 1000px;
+      object-fit: contain;
+      transform: matrix(-1, 0, 0, 1, 0, 0);
+    }
+    
+    .orn-right {
+      position: absolute;
+      width: 85px; height: 152px;
+      left: 309px; top: 1000px;
+      object-fit: contain;
+    }
+    
+    .museum-photo {
+      position: absolute;
+      width: 259.54px; height: 177px;
+      left: 71px; top: 1002px;
+      object-fit: cover;
+      border-radius: 41px;
+    }
+
+    
+    .about-text {
+      position: absolute;
+      width: 322px; left: 38px; top: 1215px;
+      font-family: 'Libre Bodoni', serif;
+      font-size: 16px; line-height: 20px;
+      text-align: center; color: #000;
+    }
+
+    
+    .rect6 {
+      position: absolute;
+      width: 954.94px; height: 76.68px;
+      left: -162px; top: 1470px;
+      background: #3A2813;
+      transform: rotate(-23.09deg);
+      transform-origin: center center;
+    }
+    .line1 {
+      position: absolute;
+      width: 437.64px; left: 0; top: 1709px;
+      border-top: 1px solid #000;
+      transform: rotate(-23.28deg);
+      transform-origin: left center;
+    }
+    .line2 {
+      position: absolute;
+      width: 659.69px; left: -40px; top: 1762px;
+      border-top: 1px solid #000;
+      transform: rotate(24.35deg);
+      transform-origin: left center;
+    }
+
+    
+    .address {
+      position: absolute;
+      width: 261px; left: 0; top: 1890px;
+      font-family: 'Libre Caslon Display', serif;
+      font-size: 20px; line-height: 25px;
+      text-align: right; color: #3A2813;
+    }
+
+    
+    .line3 {
+      position: absolute;
+      width: 0; height: 133px;
+      left: 266.97px; top: 1866px;
+      border-left: 1px solid #000;
+    }
+
+    
+    .rect3 {
+      position: absolute;
+      width: 100px; height: 100px;
+      left: 267px; top: 1882px;
+      background: #3A2813;
+    }
+    .find-us {
+      position: absolute;
+      width: 99px; left: 267px; top: 1873px;
+      font-family: 'Libre Caslon Display', serif;
+      font-size: 48px; line-height: 59px;
+      color: #ECDFCE; z-index: 2;
+    }
+    .location-icon {
+      position: absolute;
+      width: 65px; height: 65px;
+      left: 306px; top: 1918px;
+      z-index: 3;
+    }
+    .location-icon img {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      
+    }
+
+    
+    .rect4 {
+      position: absolute;
+      width: 291px; height: 195px;
+      left: 55px; top: 2007px;
+      background: #3A2813;
+      border-radius: 12px;
+    }
+    .maps-img {
+      position: absolute;
+      width: 267.1px; height: 176px;
+      left: 67px; top: 2016px;
+      object-fit: cover;
+      border-radius: 13px;
+    }
+
+    
+    .orn-bottom {
+      position: absolute;
+      width: 222px; height: 843px;
+      left: 0; top: 1779px;
+      object-fit: contain;
+      object-position: top left;
+    }
+
+    
+    .camera {
+      position: absolute;
+      width: 111px; height: 104px;
+      left: 280px; top: 2360px;
+      transform: rotate() scale (500);
+      object-fit: contain;
+    }
+
+    
+    .rect5 {
+      position: absolute;
+      width: 183px; height: 51px;
+      left: 198px; top: 2434px;
+      background: #3A2813;
+      border-radius: 23px;
+    }
+    .start-ar {
+      position: absolute;
+      width: 183px; height: 51px;
+      left: 198px; top: 2434px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Lobster Two', cursive;
+      font-size: 32px; line-height: 40px;
+      color: #ECDFCE;
+      text-decoration: none; z-index: 10;
+      border-radius: 23px;
+    }
+    .start-ar:active { opacity: 0.8; }
   </style>
 </head>
 <body>
 
-  <!-- Start Screen -->
-  <div id="startScreen">
-    <h1>AR MUSEUM</h1>
-    <div class="hint">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-        <circle cx="12" cy="13" r="4"/>
-      </svg>
-      <span>Point your camera at the picture to see the 3D model</span>
-    </div>
-    <p class="hint2">Drag on screen to rotate the model</p>
-    <button id="startBtn" onclick="startAR()">START AR</button>
+<div class="scale-root" id="scaleRoot">
+<div class="page">
+
+  <!-- Navbar corner -->
+  <div class="rect1"></div>
+
+  <!-- Logo -->
+  <div class="logo"><img src="logo.png" alt="Logo"></div>
+  <span class="museum-label">MUSEUM</span>
+  <span class="buleleng-label">BULELENG</span>
+
+  <!-- Menu -->
+  <div class="menu-wrap"><img src="Menu.png" alt="Menu"></div>
+  <span class="menu-text">MENU</span>
+
+  <!-- Hero text -->
+  <div class="hello">HELLO !</div>
+  <div class="welcome">WELCOME TO Tang Sati's AR Museum Experience</div>
+
+  <!-- Barong floating -->
+  <div class="barong-group">
+    <img src="barong.png" alt="Barong">
   </div>
 
-  <!-- Loading Screen -->
-  <div id="loadingScreen">
-    <div class="spinner" id="spinner"></div>
-    <h2>LOADING AR</h2>
-    <p id="loadingMsg">Starting up...</p>
-    <div class="progress-bar">
-      <div class="progress-fill" id="progressFill"></div>
-    </div>
-    <button id="retryBtn" onclick="location.reload()">Tap to Retry</button>
+  <!-- Diagonal bar 1 -->
+  <div class="rect2"></div>
+  <div class="line4"></div>
+  <div class="line5"></div>
+
+  <!-- About -->
+  <div class="about-title">About</div>
+  <div class="about-museum">MUSEUM</div>
+  <div class="about-buleleng">BULELENG</div>
+
+  <!-- Museum photo + ornamen kiri kanan -->
+  <img class="orn-left"    src="ornamen.png" alt="">
+  <img class="museum-photo" src="museum.png"  alt="Museum Buleleng">
+  <img class="orn-right"   src="ornamen.png" alt="">
+
+  <!-- About text -->
+  <div class="about-text">
+    This platform uses Augmented Reality (AR) to bring museum collections to life.<br><br>
+    By scanning selected images, visitors can see objects in 3D and explore details that are not visible in regular displays.<br><br>
+    This project aims to make cultural exploration more engaging, especially for younger audiences, while helping museums present their collections more effectively.
   </div>
 
-  <!-- AR UI -->
-  <div id="arUI">
+  <!-- Diagonal bar 2 -->
+  <div class="rect6"></div>
+  <div class="line1"></div>
+  <div class="line2"></div>
 
-    <!-- Info Card: hidden until target found -->
-    <div id="infoCard">
-      <div class="artifact-name">DEWA BARUNA</div>
-      <div class="artifact-origin">Bali, Indonesia · Kini tersimpan di koleksi luar negeri</div>
-      <div class="artifact-desc">
-        Dewa Baruna adalah dewa Hindu penguasa lautan, samudra, dan air yang dipuja di Bali sebagai penjaga keseimbangan alam semesta (Reta). Sering digambarkan menunggangi Gajahmina (makhluk setengah ikan), beliau disembah masyarakat Bali untuk memohon perlindungan dan keselamatan, terutama oleh nelayan. Patung ikoniknya berdiri di Pantai Kuta.
-      </div>
-      <div class="audio-hint">Tekan tombol di kanan untuk mendengarkan narasi</div>
-    </div>
+  <!-- Find us -->
+  <div class="address">Jl. Veteran No.23, Paket Agung,<br>Kec. Buleleng, Kabupaten<br>Buleleng, Bali 81118</div>
+  <div class="line3"></div>
+  <div class="rect3"></div>
+  <div class="find-us">find<br>us</div>
+  <div class="location-icon"><img src="location_on.png" alt="location"></div>
 
-    <!-- Audio Bubble: hidden until target found -->
-    <div id="audioBubble" onclick="toggleAudio()">
-      <svg id="iconPlay" viewBox="0 0 24 24" fill="white">
-        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-      </svg>
-      <svg id="iconStop" viewBox="0 0 24 24" fill="white" style="display:none;">
-        <path d="M6 6h12v12H6z"/>
-      </svg>
-    </div>
+  <!-- Maps -->
+  <div class="rect4"></div>
+  <img class="maps-img" src="maps.png" alt="Maps">
 
-    <!-- Rotate hint -->
-    <div id="rotateHint">Drag to rotate the model</div>
-  </div>
+  <!-- Ornamen bawah -->
+  <img class="orn-bottom" src="ornamen.png" alt="">
 
-  <!-- Audio -->
-  <audio id="narratorAudio" src="/baruna_audio_v2.mp3" preload="auto"></audio>
+  <!-- Camera + Start AR -->
+  <img class="camera" src="camera.png" alt="camera">
+  <div class="rect5"></div>
+  <a class="start-ar" href="./ar.html">Start AR</a>
 
-  <!-- AR Scene -->
-  <a-scene
-    id="arScene"
-    mindar-image="imageTargetSrc: /targets.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.001; filterBeta: 10; missTolerance: 50; warmupTolerance: 2;"
-    color-space="sRGB"
-    renderer="colorManagement: true;"
-    vr-mode-ui="enabled: false"
-    device-orientation-permission-ui="enabled: false"
-    style="display:none;"
-  >
-    <a-assets timeout="60000">
-      <a-asset-item id="barunaModel" src="/baruna_model.glb"></a-asset-item>
-    </a-assets>
+</div>
+</div>
 
-    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-
-    <a-entity id="anchor" mindar-image-target="targetIndex: 0">
-      <a-entity id="modelWrapper" rotation="0 0 0" position="0 0 0.1">
-        <a-gltf-model src="#barunaModel" scale="2 2 2" position="0 0 0"></a-gltf-model>
-      </a-entity>
-    </a-entity>
-  </a-scene>
-
-  <script>
-    // ── Loading helpers ───────────────────────────────────
-    function setProgress(pct, msg) {
-      document.getElementById('progressFill').style.width = pct + '%';
-      if (msg) document.getElementById('loadingMsg').textContent = msg;
-    }
-    function showRetry(msg) {
-      setProgress(100);
-      document.getElementById('progressFill').style.background = '#ff4444';
-      document.getElementById('loadingMsg').textContent = msg;
-      document.getElementById('spinner').style.display = 'none';
-      document.getElementById('retryBtn').style.display = 'block';
-    }
-
-    // ── Audio ─────────────────────────────────────────────
-    const audio = document.getElementById('narratorAudio');
-    const bubble = document.getElementById('audioBubble');
-
-    function toggleAudio() {
-      if (audio.paused) {
-        audio.play();
-        bubble.classList.add('playing');
-        document.getElementById('iconPlay').style.display = 'none';
-        document.getElementById('iconStop').style.display = 'block';
-      } else {
-        audio.pause();
-        audio.currentTime = 0;
-        bubble.classList.remove('playing');
-        document.getElementById('iconPlay').style.display = 'block';
-        document.getElementById('iconStop').style.display = 'none';
-      }
-    }
-    audio.addEventListener('ended', () => {
-      bubble.classList.remove('playing');
-      document.getElementById('iconPlay').style.display = 'block';
-      document.getElementById('iconStop').style.display = 'none';
-    });
-
-    // ── Show / hide info when target found / lost ─────────
-    function showInfo() {
-      const card = document.getElementById('infoCard');
-      card.classList.add('show');
-      requestAnimationFrame(() => card.classList.add('visible'));
-      bubble.style.display = 'flex';
-    }
-
-    function hideInfo() {
-      // keep visible — don't hide when target lost
-      // (model also stays visible for same reason)
-    }
-
-    // ── Start AR ──────────────────────────────────────────
-    async function startAR() {
-      document.getElementById('startScreen').style.display = 'none';
-      document.getElementById('loadingScreen').classList.add('active');
-      setProgress(10, 'Requesting camera access...');
-
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        stream.getTracks().forEach(t => t.stop());
-      } catch (e) {
-        showRetry('Camera denied. Allow camera and retry.');
-        return;
-      }
-
-      setProgress(25, 'Loading 3D model...');
-      const scene = document.getElementById('arScene');
-      scene.style.display = 'block';
-
-      const failTimer = setTimeout(() => showRetry('Took too long. Tap to retry.'), 45000);
-      setTimeout(() => setProgress(50, 'Preparing image targets...'), 1500);
-      setTimeout(() => setProgress(75, 'Almost ready...'), 5000);
-
-      scene.addEventListener('loaded', async () => {
-        setProgress(90, 'Starting camera...');
-        try {
-          const sys = scene.systems['mindar-image-system'];
-          await sys.start();
-          clearTimeout(failTimer);
-          setProgress(100, 'Ready!');
-          setTimeout(() => {
-            document.getElementById('loadingScreen').classList.remove('active');
-            document.getElementById('arUI').classList.add('active');
-            setupTracking();
-            setupRotation();
-          }, 400);
-        } catch (err) {
-          clearTimeout(failTimer);
-          showRetry('Could not start AR. Tap to retry.');
-        }
-      }, { once: true });
-    }
-
-    // ── Tracking events ───────────────────────────────────
-    function setupTracking() {
-      const anchor = document.getElementById('anchor');
-
-      anchor.addEventListener('targetFound', () => {
-        document.getElementById('modelWrapper').object3D.visible = true;
-        showInfo();
-        // show rotate hint briefly on first find
-        const hint = document.getElementById('rotateHint');
-        hint.style.opacity = '1';
-        setTimeout(() => hint.style.opacity = '0', 3000);
-      });
-
-      anchor.addEventListener('targetLost', () => {
-        // keep model and info visible
-        document.getElementById('modelWrapper').object3D.visible = true;
-      });
-    }
-
-    // ── Drag to rotate ────────────────────────────────────
-    function setupRotation() {
-      const wrapper = document.getElementById('modelWrapper');
-      let isDragging = false;
-      let lastX = 0;
-      let currentY = 0;
-      const canvas = document.querySelector('canvas');
-      if (!canvas) return;
-
-      canvas.addEventListener('touchstart', e => {
-        isDragging = true; lastX = e.touches[0].clientX;
-      }, { passive: true });
-      canvas.addEventListener('touchmove', e => {
-        if (!isDragging) return;
-        const dx = e.touches[0].clientX - lastX;
-        lastX = e.touches[0].clientX;
-        currentY += dx * 0.5;
-        wrapper.setAttribute('rotation', `0 ${currentY} 0`);
-      }, { passive: true });
-      canvas.addEventListener('touchend', () => { isDragging = false; });
-      canvas.addEventListener('mousedown', e => { isDragging = true; lastX = e.clientX; });
-      canvas.addEventListener('mousemove', e => {
-        if (!isDragging) return;
-        currentY += (e.clientX - lastX) * 0.5;
-        lastX = e.clientX;
-        wrapper.setAttribute('rotation', `0 ${currentY} 0`);
-      });
-      canvas.addEventListener('mouseup', () => { isDragging = false; });
-    }
-  </script>
+<script>
+  // Scale the 402px canvas to fit any screen width
+  function scaleToFit() {
+    const root = document.getElementById('scaleRoot');
+    const scale = window.innerWidth / 402;
+    root.style.transform = `scale(${scale})`;
+    root.style.transformOrigin = 'top left';
+    // Set body height so page is scrollable
+    document.body.style.height = (2622 * scale) + 'px';
+  }
+  scaleToFit();
+  window.addEventListener('resize', scaleToFit);
+</script>
 
 </body>
 </html>
